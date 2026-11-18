@@ -450,11 +450,11 @@ var CORE = (function(){
       var F=FIJO[pub==='proxy'?'enp':(pub?'pub':lang)], items=[], yv=Y||'[año]'; pub=pub===true;
       var txtL=lang==='es'?'punto en español':'punto en inglés';
       /* Los puntos fijos pueden venir dentro de la lista ({type:'fijo', id}) para que el administrador los ordene; si no vienen, van en su lugar de siempre */
-      function fijo(bk){ if(bk.id==='bud'){ var be=d.budgetExtra||[], bs=be.some(function(x){ return x.fijo; })?[]:[[F.b1(yv)],[F.b2(yv)]];   /* los dos subpuntos fijos pueden venir dentro de la lista ({fijo:'b1'|'b2'}) para ordenarlos */
+      function fijo(bk){ if(bk.id==='bud'){ var be=d.budgetExtra||[], bs=(d.fijosEnLista||be.some(function(x){ return x.fijo; }))?[]:[[F.b1(yv)],[F.b2(yv)]];   /* los dos subpuntos fijos pueden venir dentro de la lista ({fijo:'b1'|'b2'}) para ordenarlos */
         be.forEach(function(x){ bs.push(x.fijo?[F[x.fijo](yv)]:texto(x[lang],lang,false,pub,lang==='es'?'subpunto en español':'subpunto en inglés')); }); items.push({runs:[F.bud(yv)],subs:bs,fijo:'bud'}); }
         else if(F[bk.id]) items.push({runs:[F[bk.id]],subs:[],fijo:bk.id}); }
       if(d.rg){
-        var conFijosRG=(d.rgBlocks||[]).some(function(b){ return b.type==='fijo'; });
+        var conFijosRG=d.fijosEnLista||(d.rgBlocks||[]).some(function(b){ return b.type==='fijo'; });
         if(!conFijosRG) ['A','B','C'].forEach(function(k){ items.push({runs:[F[k]],subs:[],fijo:k}); });
         (d.rgBlocks||[]).forEach(function(bk){
           if(bk.type==='fijo') fijo(bk);
@@ -475,7 +475,7 @@ var CORE = (function(){
         items.forEach(function(it,i){ it.l=LETRAS[i]; });
         return items;
       }
-      var conFijos=(d.blocks||[]).some(function(b){ return b.type==='fijo'; });
+      var conFijos=d.fijosEnLista||(d.blocks||[]).some(function(b){ return b.type==='fijo'; });
       if(!conFijos) ['A','B','C','D','bud'].forEach(function(k){ fijo({id:k}); });
       (d.blocks||[]).forEach(function(bk){
         if(bk.type==='fijo') fijo(bk);
@@ -816,7 +816,7 @@ const DRAFT='convocatorias-borrador-v1';
 
 let S = fresh();
 function fresh(){ return {condo:null,tipo:null,mod:null,tab:'conv',msgMode:'mail',anioTocado:false,
-  budgetExtra:[{fijo:'b1'},{fijo:'b2'}], blocks:BASE_BLOCKS(), projects:[blank()], sinProy:false, rgBlocks:BASE_RG(), edits:{}, docsExtra:[]}; }
+  budgetExtra:[{fijo:'b1'},{fijo:'b2'}], blocks:BASE_BLOCKS(), projects:[blank()], sinProy:false, rgBlocks:BASE_RG(), edits:{}, docsExtra:[], fijosV:1}; }
 
 /* ---------- tarjetas de condominio ---------- */
 CONDOS.forEach(c=>{
@@ -852,8 +852,16 @@ function subRow(n,lab,icons,body,st){ return `<div class="sub-row" ${st?`style="
 function grow(el){ el.style.height='auto'; el.style.height=(el.scrollHeight+3)+'px'; }
 function voteBox(path,on,txt){ return `<label class="check" style="font-size:.82rem;font-weight:600"><input type="checkbox" data-path="${path}" ${on?'checked':''}> ${txt||'Se vota (lleva casillas en el poder)'}</label>`; }
 /* Contraer / expandir puntos de la agenda (el estado se guarda en el propio punto: _c) */
+/* Puntos fijos eliminados: se pueden restaurar en su lugar de siempre */
+const BASE_IDS={blocks:['A','B','C','D','bud','Y','Z'], rgBlocks:['A','B','C','rgD','rgE','rgI','Z'], budgetExtra:['b1','b2']};
+const idDe=(k,x)=>k==='budgetExtra'?x.fijo:(x.type==='fijo'?x.id:null);
+function faltan(k){ const L=listFor(k); return BASE_IDS[k].some(id=>!L.some(x=>idDe(k,x)===id)); }
+function restaurarFijos(k){ const L=listFor(k), ids=BASE_IDS[k];
+  ids.forEach((id,n)=>{ if(L.some(x=>idDe(k,x)===id)) return;
+    let pos=0; for(let m=n-1;m>=0;m--){ const j=L.findIndex(x=>idDe(k,x)===ids[m]); if(j>=0){ pos=j+1; break; } }
+    L.splice(pos,0,k==='budgetExtra'?{fijo:id}:F_(id)); }); }
 function sinBorrar(html){ return html.replace(/<button class="ib" type="button" data-act="del"[^>]*>✕<\/button>/,''); }
-function filaFija(letter,txt,lockTxt,kind,bi,len){ return `<div class="ag-fixed mov"><span class="l">${letter}.</span><span>${txt}</span><span class="lock">${lockTxt}</span>${sinBorrar(iconBtns(kind,bi,len))}</div>`; }
+function filaFija(letter,txt,lockTxt,kind,bi,len){ return `<div class="ag-fixed mov"><span class="l">${letter}.</span><span>${txt}</span><span class="lock">${lockTxt}</span>${iconBtns(kind,bi,len)}</div>`; }
 function colBtn(path,c){ return `<button class="ib" type="button" data-col="${path}" aria-expanded="${!c}" aria-label="${c?'Expandir punto':'Contraer punto'}" title="${c?'Expandir':'Contraer'}">${c?'▸':'▾'}</button>`; }
 function resumen(bk,Y){ if(bk.type==='proy'){ const n=S.sinProy?0:S.projects.filter(p=>(p.es||'').trim()).length; return `Proyectos ${esc(Y)} <small>· ${S.sinProy?'sin proyectos':n+' proyecto'+(n===1?'':'s')}</small>`; }
   const t=(bk.es||'').replace(/\{año anterior\}/g,(+Y-1)||'[año]').replace(/\{año\}/g,Y).trim(); const n=(bk.subs||[]).length;
@@ -884,7 +892,7 @@ function renderAgendaRG(){
       h+=`<button class="add" type="button" data-add="rgsubs:${bi}" style="margin-left:22px">+ Subpunto</button></div>`;
     }
   });
-  h+=`<div class="chips"><button class="add" type="button" data-add="rgBlocks">+ Agregar punto de agenda</button><button class="chip" type="button" data-rgreset="1">Restablecer agenda base de Reserva de Golf</button></div>`;
+  h+=`<div class="chips"><button class="add" type="button" data-add="rgBlocks">+ Agregar punto de agenda</button>${faltan('rgBlocks')?'<button class="chip" type="button" data-restfijo="rgBlocks">Restaurar puntos fijos eliminados</button>':''}<button class="chip" type="button" data-rgreset="1">Restablecer agenda base de Reserva de Golf</button></div>`;
   $('#agenda').innerHTML=h;
   $$('#agenda textarea').forEach(grow);
 }
@@ -897,13 +905,13 @@ function renderAgenda(){
       if(bk.id!=='bud'){ h+=filaFija(L[li++],esc(FIJO_TXT[bk.id]),'Fijo','blocks',bi,S.blocks.length); return; }
       // Presupuesto: título y dos subpuntos fijos; se le pueden agregar subpuntos
       const n=S.budgetExtra.length;
-      h+=`<div class="ag-item${bk._c?' col':''}"><div class="ag-head">${colBtn('blocks.'+bi,bk._c)}<span class="l">${L[li++]}.</span><span class="t">Presupuesto ${esc(Y)}: ${bk._c?`<small>· ${n} subpuntos</small>`:'<span class="lock">Fijo</span>'}</span>${sinBorrar(iconBtns('blocks',bi,S.blocks.length))}</div>`;
+      h+=`<div class="ag-item${bk._c?' col':''}"><div class="ag-head">${colBtn('blocks.'+bi,bk._c)}<span class="l">${L[li++]}.</span><span class="t">Presupuesto ${esc(Y)}: ${bk._c?`<small>· ${n} subpuntos</small>`:'<span class="lock">Fijo</span>'}</span>${iconBtns('blocks',bi,S.blocks.length)}</div>`;
       const subFijo={b1:`Presentación y análisis de la propuesta del presupuesto para el año ${esc(Y)}.`, b2:`Votación y aprobación de presupuesto y cuotas propuestas para el ${esc(Y)}.`};
       h+=`<div class="ag-subs">`;
       S.budgetExtra.forEach((x,i)=>{ const ic=iconBtns('budgetExtra',i,S.budgetExtra.length);
-        if(x.fijo) h+=`<div class="ag-subfixed mov"><span>${i+1}. ${subFijo[x.fijo]}</span><span class="lock">Fijo</span>${sinBorrar(ic)}</div>`;
+        if(x.fijo) h+=`<div class="ag-subfixed mov"><span>${i+1}. ${subFijo[x.fijo]}</span><span class="lock">Fijo</span>${ic}</div>`;
         else h+=subRow(i+1,'Subpunto de presupuesto',ic,pair(x,'budgetExtra.'+i,'Subpunto en español','Subpunto en inglés')); });
-      h+=`<div class="chips"><button class="add" type="button" data-add="budgetExtra">+ Subpunto de presupuesto</button><span class="lab">Sugeridos:</span>${SUG_BUDGET.map((s,i)=>`<button class="chip" type="button" data-sug="budget" data-i="${i}" ${S.budgetExtra.some(x=>x.es===s.es)?'disabled':''}>${esc(s.k)}</button>`).join('')}</div></div></div>`;
+      h+=`<div class="chips"><button class="add" type="button" data-add="budgetExtra">+ Subpunto de presupuesto</button>${faltan('budgetExtra')?'<button class="chip" type="button" data-restfijo="budgetExtra">Restaurar subpuntos fijos</button>':''}<span class="lab">Sugeridos:</span>${SUG_BUDGET.map((s,i)=>`<button class="chip" type="button" data-sug="budget" data-i="${i}" ${S.budgetExtra.some(x=>x.es===s.es)?'disabled':''}>${esc(s.k)}</button>`).join('')}</div></div></div>`;
       return;
     }
     const letter=(bk.type==='proy'&&S.sinProy)?'—':L[li++];
@@ -921,7 +929,7 @@ function renderAgenda(){
       h+=`<button class="add" type="button" data-add="subs:${bi}" style="margin-left:22px">+ Subpunto</button></div>`;
     }
   });
-  h+=`<div class="chips"><button class="add" type="button" data-add="blocks">+ Agregar punto de agenda</button><span class="lab">Sugeridos:</span>${SUG_PUNTO.map((s,i)=>`<button class="chip" type="button" data-sug="punto" data-i="${i}">${esc(s.k)}</button>`).join('')}</div>`;
+  h+=`<div class="chips"><button class="add" type="button" data-add="blocks">+ Agregar punto de agenda</button>${faltan('blocks')?'<button class="chip" type="button" data-restfijo="blocks">Restaurar puntos fijos eliminados</button>':''}<span class="lab">Sugeridos:</span>${SUG_PUNTO.map((s,i)=>`<button class="chip" type="button" data-sug="punto" data-i="${i}">${esc(s.k)}</button>`).join('')}</div>`;
   $('#agenda').innerHTML=h;
   $$('#agenda textarea').forEach(grow);
 }
@@ -933,6 +941,7 @@ $('#agenda').addEventListener('input',e=>{ const t=e.target; if(t.tagName==='TEX
 $('#agenda').addEventListener('change',e=>{ const t=e.target; if(t.id==='sinProy'){ S.sinProy=t.checked; renderAgenda(); changed(); } else if(t.type==='checkbox'&&t.dataset.path){ const [o,k]=getPath(t.dataset.path); o[k]=t.checked; renderAgenda(); changed(); } });
 $('#agenda').addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b) return;
+  if(b.dataset.restfijo){ restaurarFijos(b.dataset.restfijo); renderAgenda(); changed(); return; }
   if(b.dataset.col){ const [o,k]=getPath(b.dataset.col); o[k]._c=!o[k]._c; renderAgenda(); save(); return; }
   const Y=anioP()||'';
   if(b.dataset.add){
@@ -952,6 +961,10 @@ $('#agenda').addEventListener('click',e=>{
   }
   if(b.dataset.act){
     const list=listFor(b.dataset.kind), i=+b.dataset.i;
+    if(b.dataset.act==='del' && (list[i].type==='fijo'||list[i].fijo)){
+      ask('¿Eliminar este punto fijo?','No saldrá en la agenda de los documentos. Si lo necesita de nuevo, use «Restaurar puntos fijos eliminados».','Eliminar','Cancelar').then(ok=>{ if(!ok) return; list.splice(i,1); renderAgenda(); changed(); });
+      return;
+    }
     if(b.dataset.act==='del'){ list.splice(i,1); if(b.dataset.kind==='projects'&&!list.length) list.push(blank()); }
     if(b.dataset.act==='up'&&i>0) [list[i-1],list[i]]=[list[i],list[i-1]];
     if(b.dataset.act==='down'&&i<list.length-1) [list[i+1],list[i]]=[list[i],list[i+1]];
@@ -974,7 +987,7 @@ function data(){
   const c=CONDOS.find(x=>x.id===S.condo);
   return {condo:c||null, tipo:S.tipo, mod:S.mod, lugarSel:$('#lugar').value, otroEs:$('#otroEs').value, otroEn:$('#otroEn').value,
     enlace:$('#enlace').value, enlaceLuego:$('#enlaceLuego').checked, fecha:$('#fecha').value, hora:horaVal(), emision:$('#emision').value,
-    anioP:anioP(), budgetExtra:S.budgetExtra, blocks:S.blocks, projects:S.projects, sinProy:S.sinProy, rg:esRG(), rgBlocks:S.rgBlocks.map(b=>b.type==='fijo'&&RG_FIJO_MAP[b.id]?RG_FIJO_MAP[b.id]:b), docsExtra:S.docsExtra};
+    anioP:anioP(), budgetExtra:S.budgetExtra, blocks:S.blocks, projects:S.projects, sinProy:S.sinProy, rg:esRG(), rgBlocks:S.rgBlocks.map(b=>b.type==='fijo'&&RG_FIJO_MAP[b.id]?RG_FIJO_MAP[b.id]:b), docsExtra:S.docsExtra, fijosEnLista:true};
 }
 
 /* ---------- vista previa HTML ---------- */
@@ -1283,12 +1296,14 @@ $('#copyAsunto').onclick=async()=>{ const ok=await copy(last.m.asunto); toast(ok
 const FIELDS=['lugar','otroEs','otroEn','enlace','fecha','hH','hM','hAP','emision','anioP'];
 function save(){ try{ const f={}; FIELDS.forEach(k=>f[k]=$('#'+k).value); f.enlaceLuego=$('#enlaceLuego').checked; f.docs=$$('.doc').map(x=>x.checked);
   localStorage.setItem(DRAFT,JSON.stringify({S,f})); }catch(e){} }
-function load(){ try{ const raw=localStorage.getItem(DRAFT); if(!raw) return false; const {S:s,f}=JSON.parse(raw); S=Object.assign(fresh(),s); if(!S.edits||typeof S.edits!=='object') S.edits={}; if(Array.isArray(S.rgBlocks)&&!S.rgBlocks.some(b=>b.type==='fijo')) S.rgBlocks=S.rgBlocks.filter(b=>!(b.type==='punto'&&(RG_FIJO_ES.includes(b.es)||/protocolizar|Informe de gestión|fecha de la Asamblea Ordinaria/i.test(b.es||''))));  /* borradores viejos: los puntos fijos ya no se guardan */
+function load(){ try{ const raw=localStorage.getItem(DRAFT); if(!raw) return false; const {S:s,f}=JSON.parse(raw); S=Object.assign(fresh(),s); if(!S.edits||typeof S.edits!=='object') S.edits={}; if(!s.fijosV&&Array.isArray(S.rgBlocks)&&!S.rgBlocks.some(b=>b.type==='fijo')) S.rgBlocks=S.rgBlocks.filter(b=>!(b.type==='punto'&&(RG_FIJO_ES.includes(b.es)||/protocolizar|Informe de gestión|fecha de la Asamblea Ordinaria/i.test(b.es||''))));  /* borradores viejos: los puntos fijos ya no se guardan */
   FIELDS.forEach(k=>{ if(f[k]!==undefined) $('#'+k).value=f[k]; }); $('#enlaceLuego').checked=!!f.enlaceLuego;
   if(!Array.isArray(s.docsExtra)) S.docsExtra = f.docOtro?[{es:f.docOtroEs||'',en:f.docOtroEn||''}]:[];   /* borradores viejos: «Otro documento» */
+  if(!s.fijosV){ /* borradores viejos: los puntos fijos todavía no venían en la lista */
   if(!S.blocks.some(b=>b.type==='fijo')) S.blocks=[F_('A'),F_('B'),F_('C'),F_('D'),F_('bud')].concat(S.blocks,[F_('Y'),F_('Z')]);
   if(!S.rgBlocks.some(b=>b.type==='fijo')) S.rgBlocks=[F_('A'),F_('B'),F_('C'),F_('rgD'),F_('rgE')].concat(S.rgBlocks,[F_('rgI'),F_('Z')]);
-  if(!S.budgetExtra.some(x=>x.fijo)) S.budgetExtra=[{fijo:'b1'},{fijo:'b2'}].concat(S.budgetExtra);   /* borradores viejos */
+  if(!S.budgetExtra.some(x=>x.fijo)) S.budgetExtra=[{fijo:'b1'},{fijo:'b2'}].concat(S.budgetExtra);
+  S.fijosV=1; }
   (f.docs||[]).forEach((v,i)=>{ const el=$$('.doc')[i]; if(el) el.checked=v; }); return true; }catch(e){ return false; } }
 function todayISO(){ const t=new Date(); return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0'); }
 function defaults(){ FIELDS.forEach(k=>{ const el=$('#'+k); if(el.tagName!=='SELECT') el.value=''; });
