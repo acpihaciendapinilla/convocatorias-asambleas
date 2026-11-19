@@ -525,8 +525,8 @@ var CORE = (function(){
         : ['The Administration will offer a virtual participation option for homeowners who cannot attend in person. Should you have any questions, please do not hesitate to contact the Administration for assistance.']}
     ];
 
-    /* Consideraciones propias de Reserva de Golf (versión definitiva) */
-    if(d.rg){
+    /* Consideraciones ampliadas (Reserva de Golf y Azur) */
+    if(d.rg||d.considRG){
       var lim=fecha?new Date(fecha.getFullYear(),fecha.getMonth(),fecha.getDate()-2):null;   /* poderes: a más tardar 2 días antes */
       var limES=V(lim&&(DIAS_ES[lim.getDay()]+' '+lim.getDate()+' de '+MESES_ES[lim.getMonth()]),'fecha de la asamblea');
       var limEN=V(lim&&(DIAS_EN[lim.getDay()]+', '+MESES_EN[lim.getMonth()]+' '+lim.getDate()),'fecha de la asamblea');
@@ -765,7 +765,7 @@ const CONDOS = [
   {id:'coralis', nombre:'Coralis', legal:'CONDOMINIO CORALIS HORIZONTAL RESIDENCIAL DE FFPI EN FFPI TRES DEL CONDOMINIO HORIZONTAL RESIDENCIAL TURISTICO AZUR DE FFPI', cedula:'3-109-890933', legalEN:'CORALIS HORIZONTAL RESIDENTIAL CONDOMINIUM OF FFPI IN FFPI THREE OF THE AZUR TOURIST HORIZONTAL RESIDENTIAL CONDOMINIUM OF FFPI'},
   {id:'brisas', nombre:'Las Brisas', legal:'CONDOMINIO HORIZONTAL RESIDENCIAL MALINCHES DEL MAR', cedula:'3-109-504918', legalEN:'HORIZONTAL RESIDENTIAL MALINCHES DEL MAR CONDOMINIUM'},
   {id:'golondrinas', nombre:'Las Golondrinas', legal:'CONDOMINIO LAS GOLONDRINAS', cedula:'3-109-313337', legalEN:'LAS GOLONDRINAS CONDOMINIUM'},
-  {id:'azur', nombre:'Azur', legal:'CONDOMINIO HORIZONTAL RESIDENCIAL AZUR DE FINCAS FILIALES PRIMARIAS INDIVIDUALIZADAS', cedula:'3-109-565786', legalEN:'HORIZONTAL RESIDENTIAL AZUR CONDOMINIUM WITH INDIVIDUALIZED PRIMARY SUBSIDIARY ESTATES'},
+  {id:'azur', consid:'rg', nombre:'Azur', legal:'CONDOMINIO HORIZONTAL RESIDENCIAL AZUR DE FINCAS FILIALES PRIMARIAS INDIVIDUALIZADAS', cedula:'3-109-565786', legalEN:'HORIZONTAL RESIDENTIAL AZUR CONDOMINIUM WITH INDIVIDUALIZED PRIMARY SUBSIDIARY ESTATES'},
   {id:'one', nombre:'One', legal:'CONDOMINIO ONE HACIENDA PINILLA HORIZONTAL RESIDENCIAL DE FINCAS FILIALES PRIMARIAS INDIVIDUALIZADAS', cedula:'3-109-938510', legalEN:'ONE HACIENDA PINILLA HORIZONTAL RESIDENTIAL CONDOMINIUM WITH INDIVIDUALIZED PRIMARY SUBSIDIARY ESTATES'},
 ];
 /* Puntos sugeridos (se insertan con un toque; el administrador los puede editar) */
@@ -806,6 +806,8 @@ const F_ = id=>({type:'fijo',id});
 const BASE_BLOCKS = () => [F_('A'),F_('B'),F_('C'),F_('D'),F_('bud'),{type:'proy'},F_('Y'),F_('Z')];
 const BASE_RG = () => [F_('A'),F_('B'),F_('C'),F_('rgD'),F_('rgE')].concat(JSON.parse(JSON.stringify(RG_AGENDA)),[F_('rgI'),F_('Z')]);
 const esRG = () => { const c=CONDOS.find(x=>x.id===S.condo); return !!(c && c.formato==='votacion'); };
+/* Condominios que usan las consideraciones ampliadas (las de Reserva de Golf) */
+const esConsidRG = () => { const c=CONDOS.find(x=>x.id===S.condo); return !!(c && c.consid==='rg'); };
 const MIN_DIAS = 8; // días naturales mínimos entre emisión y asamblea (aviso, no bloquea)
 
 const $ = s => document.querySelector(s);
@@ -987,7 +989,7 @@ function data(){
   const c=CONDOS.find(x=>x.id===S.condo);
   return {condo:c||null, tipo:S.tipo, mod:S.mod, lugarSel:$('#lugar').value, otroEs:$('#otroEs').value, otroEn:$('#otroEn').value,
     enlace:$('#enlace').value, enlaceLuego:$('#enlaceLuego').checked, fecha:$('#fecha').value, hora:horaVal(), emision:$('#emision').value,
-    anioP:anioP(), budgetExtra:S.budgetExtra, blocks:S.blocks, projects:S.projects, sinProy:S.sinProy, rg:esRG(), rgBlocks:S.rgBlocks.map(b=>b.type==='fijo'&&RG_FIJO_MAP[b.id]?RG_FIJO_MAP[b.id]:b), docsExtra:S.docsExtra, fijosEnLista:true};
+    anioP:anioP(), budgetExtra:S.budgetExtra, blocks:S.blocks, projects:S.projects, sinProy:S.sinProy, rg:esRG(), considRG:esConsidRG(), rgBlocks:S.rgBlocks.map(b=>b.type==='fijo'&&RG_FIJO_MAP[b.id]?RG_FIJO_MAP[b.id]:b), docsExtra:S.docsExtra, fijosEnLista:true};
 }
 
 /* ---------- vista previa HTML ---------- */
