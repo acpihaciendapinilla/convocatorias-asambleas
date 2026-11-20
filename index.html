@@ -578,7 +578,7 @@ var CORE = (function(){
     var fileBase=(nombre||'Condominio')+' '+(fecha?fecha.getFullYear():'');
 
     var docs={
-      conv:{name:'Convocatoria', file:'Convocatoria '+fileBase, footer:'bird', blocks:[
+      conv:{name:'Convocatoria', file:'Convocatoria '+fileBase, footer:'bird', porSeccion:true, blocks:[
         {k:'title',t:'AVISO DE CONVOCATORIA'},
         {k:'p',runs:[r.emES],left:1},
         {k:'p',runs:['Para: Propietarios del ',nomC],left:1},
@@ -730,11 +730,17 @@ var CORE = (function(){
   /* Genera el PDF; si el documento debe caber en una hoja, prueba niveles más compactos.
      listo(pdf) recibe el objeto de pdfmake ya armado. */
   function pdfFit(pdfMake,doc,assets,listo){
-    var desde=doc.unaHoja?1:0, hasta=doc.unaHoja?NIV.length-1:0;
+    /* Objetivo de hojas: 1 para el poder y el proxy; una por sección (cada salto de página) en la convocatoria,
+       para que no quede una hoja casi vacía solo con la firma o con el final de las consideraciones.
+       Si ni con la compactación máxima se logra, se deja como estaba (nivel 0). */
+    var secciones=1; doc.blocks.forEach(function(b){ if(b.k==='break') secciones++; });
+    var objetivo=doc.unaHoja?1:(doc.porSeccion?secciones:0);
+    var desde=doc.unaHoja?1:0, hasta=(doc.unaHoja||doc.porSeccion)?NIV.length-1:0;
     (function intento(n){
       var pdf=pdfMake.createPdf(pdfDef(doc,assets,n),null,assets.fonts);
       pdf.getBuffer(function(){
-        if(assets._pages>1 && n<hasta) return intento(n+1);
+        if(objetivo && assets._pages>objetivo && n<hasta) return intento(n+1);
+        if(objetivo && assets._pages>objetivo && doc.porSeccion) n=0;
         /* pdfmake modifica la definición al medir; se arma de nuevo para la descarga, si no la segunda pasada deja huecos */
         listo(pdfMake.createPdf(pdfDef(doc,assets,n),null,assets.fonts),n,assets._pages);
       });
