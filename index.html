@@ -134,7 +134,9 @@ textarea{overflow:hidden}
 .sheet ol.sub{list-style:none;padding:0;margin:3px 0 0 8px;color:inherit;max-width:none}
 .sheet ol.sub>li{display:grid;grid-template-columns:18px minmax(0,1fr);margin-bottom:3px}
 .sheet .sg{text-align:center;margin-top:22px}
-.sheet .sg.linea::before{content:"";display:block;width:260px;margin:0 auto 4px;border-top:1px solid #333}
+.sheet .sg .sgl{height:1em;margin-bottom:4px}
+.sheet .sg .sgl:empty{height:0;margin:0}
+.sheet .sg .sgl .ln{min-width:260px;width:260px}
 .sheet .sl{width:200px;margin:56px auto 18px;text-align:center;font-style:italic;border-top:1px solid #333;padding-top:4px}
 .sheet .pb{border:0;border-top:2px dashed #c8c8b8;margin:22px -36px;position:relative}
 .sheet .pb::after{content:"Página nueva";position:absolute;left:50%;top:-10px;transform:translateX(-50%);background:var(--paper);padding:0 8px;font-size:10px;color:#8a8a72;font-family:var(--f-body);text-transform:uppercase;letter-spacing:.08em}
@@ -154,6 +156,7 @@ textarea{overflow:hidden}
 .btn:disabled{opacity:.4;cursor:not-allowed}
 /* Edición manual del texto */
 .edbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.sepbox{font-size:.85rem;margin:10px 0 0}
 .chip.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
 .sheet [data-e]{white-space:pre-line}
 .sheet.msg [data-e]{white-space:pre-wrap}
@@ -200,7 +203,6 @@ textarea.fallback{position:fixed;left:-9999px}
         <h2><span class="n">1</span>Condominio</h2>
         <div class="condos" id="condos"></div>
         <div id="condoAlert" class="alert mt" hidden></div>
-        <label class="check mt"><input type="checkbox" id="separado"> Convocatoria en español e inglés por separado <span class="hint" style="display:block;margin:2px 0 0">Salen dos PDF en vez de uno bilingüe. One viene marcado.</span></label>
       </section>
 
       <section class="panel step" id="s2">
@@ -213,6 +215,7 @@ textarea.fallback{position:fixed;left:-9999px}
           <button type="button" data-v="presencial" aria-pressed="false">Presencial<small>En el lugar de la asamblea</small></button>
           <button type="button" data-v="virtual" aria-pressed="false">Virtual<small>Solo por Microsoft Teams</small></button>
         </div>
+        <label class="check mt" id="ofreceBox" hidden><input type="checkbox" id="ofreceVirtual"> Se ofrece también participación virtual <span class="hint" style="display:block;margin:2px 0 0">Agrega a las consideraciones que la Administración ofrecerá esa opción a quien no pueda asistir.</span></label>
         <div id="lugarBox" class="mt" hidden>
           <label class="f">Lugar
             <select id="lugar">
@@ -283,6 +286,7 @@ textarea.fallback{position:fixed;left:-9999px}
           <button role="tab" type="button" data-t="pub" aria-selected="false">Publicación<small>Periódico</small></button>
           <button role="tab" type="button" data-t="msg" aria-selected="false">Mensaje<small>Correo y WhatsApp</small></button>
         </div>
+        <label class="check sepbox" id="sepBox"><input type="checkbox" id="separado"> Convocatoria en español e inglés por separado</label>
         <div class="toolbar">
           <div class="seg" id="msgMode" role="group" aria-label="Formato del mensaje" hidden style="flex:1 1 auto">
             <button type="button" data-v="mail" aria-pressed="true" style="flex:0 1 auto;padding:7px 12px">Correo (Sistema HAC)</button>
@@ -582,7 +586,7 @@ var CORE = (function(){
     var fhES=function(){ return [Object.assign({},r.fES,{b:1}),{t:', ',b:1},Object.assign({},r.hES,{b:1})].concat(dosConv?[{t:' en primera convocatoria y media hora después en segunda convocatoria.',b:1}]:[]); };
     var fhEN=function(){ return [Object.assign({},r.fEN,{b:1}),{t:', ',b:1},Object.assign({},r.hEN,{b:1})].concat(dosConv?[{t:' on first call and half an hour later on second call.',b:1}]:[]); };
     /* No se ofrece participación virtual: cuando la asamblea es presencial se quitan las consideraciones adicionales */
-    if(!virtual){ considES=considES.slice(0,-2); considEN=considEN.slice(0,-2); }
+    if(!virtual && !d.ofreceVirtual){ considES=considES.slice(0,-2); considEN=considEN.slice(0,-2); }
 
     var nomC=r.nombre.m?r.nombre:{t:'Condominio '+nombre,v:1};
     var nomCEN=r.nombre.m?r.nombre:{t:nombre+' Condominium',v:1};
@@ -848,7 +852,7 @@ const DRAFT='convocatorias-borrador-v1';
 
 let S = fresh();
 function fresh(){ return {condo:null,tipo:null,mod:null,tab:'conv',msgMode:'mail',anioTocado:false,
-  budgetExtra:[{fijo:'b1'},{fijo:'b2'}], blocks:BASE_BLOCKS(), projects:[blank()], sinProy:false, rgBlocks:BASE_RG(), edits:{}, docsExtra:[], fijosV:1, separado:false}; }
+  budgetExtra:[{fijo:'b1'},{fijo:'b2'}], blocks:BASE_BLOCKS(), projects:[blank()], sinProy:false, rgBlocks:BASE_RG(), edits:{}, docsExtra:[], fijosV:1, separado:false, ofreceVirtual:false}; }
 
 /* ---------- tarjetas de condominio ---------- */
 CONDOS.forEach(c=>{
@@ -885,17 +889,17 @@ function grow(el){ el.style.height='auto'; el.style.height=(el.scrollHeight+3)+'
 function voteBox(path,on,txt){ return `<label class="check" style="font-size:.82rem;font-weight:600"><input type="checkbox" data-path="${path}" ${on?'checked':''}> ${txt||'Se vota (lleva casillas en el poder)'}</label>`; }
 /* Contraer / expandir puntos de la agenda (el estado se guarda en el propio punto: _c) */
 /* Puntos fijos eliminados: se pueden restaurar en su lugar de siempre */
-const BASE_IDS={blocks:['A','B','C','D','bud','Y','Z'], rgBlocks:['A','B','C','rgD','rgE','rgI','Z'], budgetExtra:['b1','b2']};
-const idDe=(k,x)=>k==='budgetExtra'?x.fijo:(x.type==='fijo'?x.id:null);
+const BASE_IDS={blocks:['A','B','C','D','bud','proy','Y','Z'], rgBlocks:['A','B','C','rgD','rgE','proy','rgI','Z'], budgetExtra:['b1','b2']};
+const idDe=(k,x)=>k==='budgetExtra'?x.fijo:(x.type==='fijo'?x.id:(x.type==='proy'?'proy':null));
 function faltan(k){ const L=listFor(k); return BASE_IDS[k].some(id=>!L.some(x=>idDe(k,x)===id)); }
 function restaurarFijos(k){ const L=listFor(k), ids=BASE_IDS[k];
   ids.forEach((id,n)=>{ if(L.some(x=>idDe(k,x)===id)) return;
     let pos=0; for(let m=n-1;m>=0;m--){ const j=L.findIndex(x=>idDe(k,x)===ids[m]); if(j>=0){ pos=j+1; break; } }
-    L.splice(pos,0,k==='budgetExtra'?{fijo:id}:F_(id)); }); }
+    L.splice(pos,0,k==='budgetExtra'?{fijo:id}:(id==='proy'?{type:'proy'}:F_(id))); }); }
 function sinBorrar(html){ return html.replace(/<button class="ib" type="button" data-act="del"[^>]*>✕<\/button>/,''); }
 function filaFija(letter,txt,lockTxt,kind,bi,len){ return `<div class="ag-fixed mov"><span class="l">${letter}.</span><span>${txt}</span><span class="lock">${lockTxt}</span>${iconBtns(kind,bi,len)}</div>`; }
 function colBtn(path,c){ return `<button class="ib" type="button" data-col="${path}" aria-expanded="${!c}" aria-label="${c?'Expandir punto':'Contraer punto'}" title="${c?'Expandir':'Contraer'}">${c?'▸':'▾'}</button>`; }
-function resumen(bk,Y){ if(bk.type==='proy'){ const n=S.sinProy?0:S.projects.filter(p=>(p.es||'').trim()).length; return `Proyectos ${esc(Y)} <small>· ${S.sinProy?'sin proyectos':n+' proyecto'+(n===1?'':'s')}</small>`; }
+function resumen(bk,Y){ if(bk.type==='proy'){ const n=S.projects.filter(p=>(p.es||'').trim()).length; return `Proyectos ${esc(Y)} <small>· ${n} proyecto${n===1?'':'s'}</small>`; }
   const t=(bk.es||'').replace(/\{año anterior\}/g,(+Y-1)||'[año]').replace(/\{año\}/g,Y).trim(); const n=(bk.subs||[]).length;
   return `${t?esc(t):'<small>(sin texto)</small>'}${n?` <small>· ${n} subpunto${n>1?'s':''}</small>`:''}`; }
 function renderAgendaRG(){
@@ -904,11 +908,10 @@ function renderAgendaRG(){
   const anio=t=>{ const y=parseInt(anioP(),10); return t.replace(/\{año anterior\}/g,y?String(y-1):'[año]').replace(/\{año\}/g,Y); };
   S.rgBlocks.forEach((bk,bi)=>{
     if(bk.type==='fijo'){ const f=RG_FIJO_MAP[bk.id]; h+=filaFija(L[li++], esc(f?anio(f.es):FIJO_TXT[bk.id]), f&&f.vota?'Fijo · se vota':'Fijo','rgBlocks',bi,S.rgBlocks.length); return; }
-    const letter=(bk.type==='proy'&&S.sinProy)?'—':L[li++];
+    const letter=L[li++];
     if(bk.type==='proy'){
-      h+=`<div class="ag-item proy${bk._c?' col':''}"><div class="ag-head">${colBtn('rgBlocks.'+bi,bk._c)}<span class="l">${letter}.</span><span class="t">${bk._c?resumen(bk,Y):`Presentación, análisis y votación de los proyectos a realizar en ${esc(Y)}: <span class="lock">Título fijo · se votan</span>`}</span>${iconBtns('rgBlocksProy',bi,S.rgBlocks.length).replace(/<button class="ib" type="button" data-act="del"[^>]*>✕<\/button>/,'')}</div>
-        <label class="check" style="font-size:.85rem"><input type="checkbox" id="sinProy" ${S.sinProy?'checked':''}> Esta asamblea no tiene proyectos</label>`;
-      if(!S.sinProy){
+      h+=`<div class="ag-item proy${bk._c?' col':''}"><div class="ag-head">${colBtn('rgBlocks.'+bi,bk._c)}<span class="l">${letter}.</span><span class="t">${bk._c?resumen(bk,Y):`Presentación, análisis y votación de los proyectos a realizar en ${esc(Y)}: <span class="lock">Título fijo · se votan</span>`}</span>${iconBtns('rgBlocksProy',bi,S.rgBlocks.length)}</div>`;
+      if(!bk._c){
         S.projects.forEach((p,i)=>{ h+=subRow(i+1,'Proyecto',iconBtns('projects',i,S.projects.length),pair(p,'projects.'+i,'Votación del proyecto de …','Voting on the … project')); });
         h+=`<button class="add" type="button" data-add="projects">+ Agregar proyecto</button>`;
       }
@@ -946,11 +949,10 @@ function renderAgenda(){
       h+=`<div class="chips"><button class="add" type="button" data-add="budgetExtra">+ Subpunto de presupuesto</button>${faltan('budgetExtra')?'<button class="chip" type="button" data-restfijo="budgetExtra">Restaurar subpuntos fijos</button>':''}<span class="lab">Sugeridos:</span>${SUG_BUDGET.map((s,i)=>`<button class="chip" type="button" data-sug="budget" data-i="${i}" ${S.budgetExtra.some(x=>x.es===s.es)?'disabled':''}>${esc(s.k)}</button>`).join('')}</div></div></div>`;
       return;
     }
-    const letter=(bk.type==='proy'&&S.sinProy)?'—':L[li++];
+    const letter=L[li++];
     if(bk.type==='proy'){
-      h+=`<div class="ag-item proy${bk._c?' col':''}"><div class="ag-head">${colBtn('blocks.'+bi,bk._c)}<span class="l">${letter}.</span><span class="t">${bk._c?resumen(bk,Y):`Presentación, análisis y votación de los proyectos a realizar en ${esc(Y)}: <span class="lock">Título fijo</span>`}</span>${iconBtns('blocksProy',bi,S.blocks.length).replace(/<button class="ib" type="button" data-act="del"[^>]*>✕<\/button>/,'')}</div>
-        <label class="check" style="font-size:.85rem"><input type="checkbox" id="sinProy" ${S.sinProy?'checked':''}> Esta asamblea no tiene proyectos</label>`;
-      if(!S.sinProy){
+      h+=`<div class="ag-item proy${bk._c?' col':''}"><div class="ag-head">${colBtn('blocks.'+bi,bk._c)}<span class="l">${letter}.</span><span class="t">${bk._c?resumen(bk,Y):`Presentación, análisis y votación de los proyectos a realizar en ${esc(Y)}: <span class="lock">Título fijo</span>`}</span>${iconBtns('blocksProy',bi,S.blocks.length)}</div>`;
+      if(!bk._c){
         S.projects.forEach((p,i)=>{ h+=subRow(i+1,'Proyecto',iconBtns('projects',i,S.projects.length),pair(p,'projects.'+i,'Votación y aprobación del proyecto de …','Voting and approval of the … project')); });
         h+=`<button class="add" type="button" data-add="projects">+ Agregar proyecto</button>`;
       }
@@ -970,7 +972,7 @@ function meter(list,it){ const i=list.findIndex(b=>b.type==='fijo'&&['Y','Z','rg
 function getPath(path){ const p=path.split('.'); let o=S; for(let i=0;i<p.length-1;i++) o=o[p[i]]; return [o,p[p.length-1]]; }
 function listFor(kind){ if(kind==='budgetExtra') return S.budgetExtra; if(kind==='projects') return S.projects; if(kind==='blocks'||kind==='blocksProy') return S.blocks; if(kind.startsWith('subs:')) return S.blocks[+kind.slice(5)].subs; if(kind==='rgBlocks'||kind==='rgBlocksProy') return S.rgBlocks; if(kind.startsWith('rgsubs:')) return S.rgBlocks[+kind.slice(7)].subs; }
 $('#agenda').addEventListener('input',e=>{ const t=e.target; if(t.tagName==='TEXTAREA') grow(t); if(t.dataset.path&&t.type!=='checkbox'){ const [o,k]=getPath(t.dataset.path); o[k]=t.value; changed(false); } });
-$('#agenda').addEventListener('change',e=>{ const t=e.target; if(t.id==='sinProy'){ S.sinProy=t.checked; renderAgenda(); changed(); } else if(t.type==='checkbox'&&t.dataset.path){ const [o,k]=getPath(t.dataset.path); o[k]=t.checked; renderAgenda(); changed(); } });
+$('#agenda').addEventListener('change',e=>{ const t=e.target; if(t.type==='checkbox'&&t.dataset.path){ const [o,k]=getPath(t.dataset.path); o[k]=t.checked; renderAgenda(); changed(); } });
 $('#agenda').addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b) return;
   if(b.dataset.restfijo){ restaurarFijos(b.dataset.restfijo); renderAgenda(); changed(); return; }
@@ -993,7 +995,7 @@ $('#agenda').addEventListener('click',e=>{
   }
   if(b.dataset.act){
     const list=listFor(b.dataset.kind), i=+b.dataset.i;
-    if(b.dataset.act==='del' && (list[i].type==='fijo'||list[i].fijo)){
+    if(b.dataset.act==='del' && (list[i].type==='fijo'||list[i].fijo||list[i].type==='proy')){
       ask('¿Eliminar este punto fijo?','No saldrá en la agenda de los documentos. Si lo necesita de nuevo, use «Restaurar puntos fijos eliminados».','Eliminar','Cancelar').then(ok=>{ if(!ok) return; list.splice(i,1); renderAgenda(); changed(); });
       return;
     }
@@ -1010,6 +1012,7 @@ function renderDocs(){
   $('#docsExtra').innerHTML=S.docsExtra.map((x,i)=>`<div class="docx"><label class="f">Nombre en español<input type="text" data-dx="${i}.es" value="${esc(x.es||'')}" placeholder="Ej.: Estados financieros"></label><label class="f">Nombre en inglés<input type="text" data-dx="${i}.en" value="${esc(x.en||'')}" placeholder="E.g.: Financial statements"></label><button class="ib" type="button" data-dxdel="${i}" aria-label="Quitar documento" title="Quitar">✕</button></div>`).join('');
 }
 $('#separado').addEventListener('change',()=>{ S.separado=$('#separado').checked; update(); save(); });
+$('#ofreceVirtual').addEventListener('change',()=>{ S.ofreceVirtual=$('#ofreceVirtual').checked; update(); save(); });
 $('#addDoc').onclick=()=>{ S.docsExtra.push({es:'',en:''}); renderDocs(); changed(); const els=$$('#docsExtra [data-dx$=".es"]'); els[els.length-1].focus(); };
 $('#docsExtra').addEventListener('input',e=>{ const t=e.target; if(!t.dataset.dx) return; const [i,k]=t.dataset.dx.split('.'); S.docsExtra[+i][k]=t.value; changed(); });
 $('#docsExtra').addEventListener('click',e=>{ const b=e.target.closest('[data-dxdel]'); if(!b) return; S.docsExtra.splice(+b.dataset.dxdel,1); renderDocs(); changed(); });
@@ -1018,7 +1021,7 @@ $('#docsExtra').addEventListener('click',e=>{ const b=e.target.closest('[data-dx
 function horaVal(){ let h=+$('#hH').value%12; if($('#hAP').value==='PM') h+=12; return String(h).padStart(2,'0')+':'+$('#hM').value; }
 function data(){
   const c=CONDOS.find(x=>x.id===S.condo);
-  return {condo:c||null, tipo:S.tipo, mod:S.mod, separado:!!S.separado, lugarSel:$('#lugar').value, otroEs:$('#otroEs').value, otroEn:$('#otroEn').value,
+  return {condo:c||null, tipo:S.tipo, mod:S.mod, separado:!!S.separado, ofreceVirtual:!!S.ofreceVirtual, lugarSel:$('#lugar').value, otroEs:$('#otroEs').value, otroEn:$('#otroEn').value,
     enlace:$('#enlace').value, enlaceLuego:$('#enlaceLuego').checked, fecha:$('#fecha').value, hora:horaVal(), emision:$('#emision').value,
     anioP:anioP(), budgetExtra:S.budgetExtra, blocks:S.blocks, projects:S.projects, sinProy:S.sinProy, rg:esRG(), considRG:esConsidRG(), rgBlocks:S.rgBlocks.map(b=>b.type==='fijo'&&RG_FIJO_MAP[b.id]?RG_FIJO_MAP[b.id]:b), docsExtra:S.docsExtra, fijosEnLista:true};
 }
@@ -1043,7 +1046,7 @@ function docHTML(doc,logo){
     else if(b.k==='h') h+=`<div class="dh" data-e="${P}">${esc(b.t)}</div>`;
     else if(b.k==='p') h+=`<p data-e="${P}" class="${b.left?'left':''} ${b.tight?'tight':''}" style="${b.top?`margin-top:${b.tight?8:14}px;`:''}${b.indent?'margin-left:18px;':''}">${runsHTML(b.runs)}</p>`;
     else if(b.k==='break') h+=`${doc.footer==='bird'?`<img class="bird" src="${ASSETS._bird}" alt="Hacienda Pinilla">`:''}<hr class="pb">${logo?`<img class="dlogo" src="${logo}" alt="">`:''}`;
-    else if(b.k==='sign') h+=`<div class="sg${b.linea?' linea':''}" style="${b.mTop?`margin-top:${b.mTop}px`:''}">${b.lines.map((x,j)=>`<div data-e="${P}.${b._lp[j]}">${esc(x)}</div>`).join('')}</div>`;
+    else if(b.k==='sign') h+=`<div class="sg" style="${b.mTop?`margin-top:${b.mTop}px`:''}"><div class="sgl" data-e="${P}.l">${b.linea?'<span class="ln"></span>':''}</div>${b.lines.map((x,j)=>`<div data-e="${P}.${b._lp[j]}">${esc(x)}</div>`).join('')}</div>`;
     else if(b.k==='sigline') h+=`<div class="sl" data-e="${P}">${esc(b.t)}</div>`;
     else if(b.k==='agendaVoto'){
       const tabla=rows=>`<table class="vt"><thead><tr>${b.head.map((x,i)=>`<th${i?' class="c"':''}>${esc(x)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr><td>${r[0]}<span data-e="${r[1]}">${runsHTML(r[2])}</span></td>${'<td class="c">☐</td>'.repeat(4)}</tr>`).join('')}</tbody></table>`;
@@ -1072,7 +1075,10 @@ function unidades(doc){   // lista de [ruta, obtener, poner] de cada texto edita
   doc.blocks.forEach((b,bi)=>{
     if(b.k==='title'||b.k==='h'||b.k==='sigline') u.push([''+bi,()=>[b.t],r=>{ b.t=runsTxt(r); }]);
     else if(b.k==='p') u.push([''+bi,()=>b.runs,r=>{ b.runs=r; }]);
-    else if(b.k==='sign') b.lines.forEach((x,j)=>u.push([bi+'.'+j,()=>[b.lines[j]],r=>{ b.lines[j]=runsTxt(r); }]));
+    else if(b.k==='sign'){
+      u.push([bi+'.l',()=>b.linea?[{t:'',line:1}]:[],r=>{ b.linea=(r||[]).some(function(x){ return x&&x.line; }); }]);   /* la línea sobre la firma se borra como cualquier texto */
+      b.lines.forEach((x,j)=>u.push([bi+'.'+j,()=>[b.lines[j]],r=>{ b.lines[j]=runsTxt(r); }]));
+    }
     else if(b.k==='agenda'||b.k==='agendaVoto') b.items.forEach((it,k)=>{
       u.push([bi+'.i.'+k,()=>it.runs,r=>{ it.runs=r; }]);
       it.subs.forEach((x,j)=>u.push([bi+'.s.'+k+'.'+j,()=>it.subs[j],r=>{ it.subs[j]=r; }]));
@@ -1224,6 +1230,7 @@ let last=null;
 function changed(rerender){ $$('.cf').forEach(x=>x.checked=false); update(); save(); }
 function update(){
   $('#lugarBox').hidden = S.mod!=='presencial';
+  $('#ofreceBox').hidden = S.mod!=='presencial';
   $('#otroBox').hidden = $('#lugar').value!=='otro';
   $('#virtualBox').hidden = S.mod!=='virtual';
   $('#enlace').disabled = $('#enlaceLuego').checked;
@@ -1260,6 +1267,7 @@ function update(){
   const conPub = CON_PUBLICACION.includes(S.condo);
   $('#tabs [data-t="pub"]').hidden = !conPub;
   if(S.tab==='pub' && !conPub){ S.tab='conv'; syncPressed(); }
+  $('#sepBox').hidden = !(S.tab==='conv'||S.tab==='convEN');
   $('#tabs [data-t="convEN"]').hidden = !S.separado;
   $('#tabs [data-t="conv"] small').textContent = S.separado?'ES':'ES + EN';
   if(S.tab==='convEN' && !S.separado){ S.tab='conv'; syncPressed(); }
@@ -1341,12 +1349,13 @@ function load(){ try{ const raw=localStorage.getItem(DRAFT); if(!raw) return fal
   if(!S.rgBlocks.some(b=>b.type==='fijo')) S.rgBlocks=[F_('A'),F_('B'),F_('C'),F_('rgD'),F_('rgE')].concat(S.rgBlocks,[F_('rgI'),F_('Z')]);
   if(!S.budgetExtra.some(x=>x.fijo)) S.budgetExtra=[{fijo:'b1'},{fijo:'b2'}].concat(S.budgetExtra);
   S.fijosV=1; }
-  $('#separado').checked=!!S.separado;
+  if(S.sinProy){ S.blocks=S.blocks.filter(b=>b.type!=='proy'); S.rgBlocks=S.rgBlocks.filter(b=>b.type!=='proy'); S.sinProy=false; }   /* borradores viejos: la casilla pasó a ser la ✕ */
+  $('#separado').checked=!!S.separado; $('#ofreceVirtual').checked=!!S.ofreceVirtual;
   (f.docs||[]).forEach((v,i)=>{ const el=$$('.doc')[i]; if(el) el.checked=v; }); return true; }catch(e){ return false; } }
 function todayISO(){ const t=new Date(); return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0'); }
 function defaults(){ FIELDS.forEach(k=>{ const el=$('#'+k); if(el.tagName!=='SELECT') el.value=''; });
   $('#lugar').value='oficinas'; $('#hH').value='8'; $('#hM').value='30'; $('#hAP').value='AM'; $('#emision').value=todayISO();
-  $('#enlaceLuego').checked=false; $('#separado').checked=false; $$('.doc').forEach(x=>x.checked=true); }
+  $('#enlaceLuego').checked=false; $('#separado').checked=false; $('#ofreceVirtual').checked=false; $$('.doc').forEach(x=>x.checked=true); }
 $('#reset').onclick=()=>{ if(editando) terminarEdicion(); S=fresh(); defaults(); try{localStorage.removeItem(DRAFT);}catch(e){} syncPressed(); renderAgenda(); renderDocs(); changed(); window.scrollTo({top:0}); toast('Convocatoria nueva'); };
 
 defaults(); load(); syncPressed(); renderAgenda(); renderDocs(); update();
