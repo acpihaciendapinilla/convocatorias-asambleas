@@ -199,6 +199,7 @@ textarea.fallback{position:fixed;left:-9999px}
         <h2><span class="n">1</span>Condominio</h2>
         <div class="condos" id="condos"></div>
         <div id="condoAlert" class="alert mt" hidden></div>
+        <label class="check mt"><input type="checkbox" id="separado"> Convocatoria en español e inglés por separado <span class="hint" style="display:block;margin:2px 0 0">Salen dos PDF en vez de uno bilingüe. One viene marcado.</span></label>
       </section>
 
       <section class="panel step" id="s2">
@@ -208,13 +209,14 @@ textarea.fallback{position:fixed;left:-9999px}
           <button type="button" data-v="extraordinaria" aria-pressed="false">Extraordinaria</button>
         </div>
         <div class="seg mt" id="modalidad" role="group" aria-label="Modalidad">
-          <button type="button" data-v="presencial" aria-pressed="false">Presencial<small>Con opción de participar virtual</small></button>
+          <button type="button" data-v="presencial" aria-pressed="false">Presencial<small>En el lugar de la asamblea</small></button>
           <button type="button" data-v="virtual" aria-pressed="false">Virtual<small>Solo por Microsoft Teams</small></button>
         </div>
         <div id="lugarBox" class="mt" hidden>
           <label class="f">Lugar
             <select id="lugar">
               <option value="oficinas">Oficinas Administrativas de Hacienda Pinilla</option>
+              <option value="condominio">Instalaciones del Condominio</option>
               <option value="otro">Otro lugar</option>
             </select>
           </label>
@@ -274,6 +276,7 @@ textarea.fallback{position:fixed;left:-9999px}
       <section class="panel">
         <div class="tabs" role="tablist" id="tabs">
           <button role="tab" type="button" data-t="conv" aria-selected="true">Convocatoria<small>ES + EN</small></button>
+          <button role="tab" type="button" data-t="convEN" aria-selected="false" hidden>Notice of Meeting<small>EN</small></button>
           <button role="tab" type="button" data-t="poder" aria-selected="false">Poder<small>ES</small></button>
           <button role="tab" type="button" data-t="proxy" aria-selected="false">Proxy form<small>EN</small></button>
           <button role="tab" type="button" data-t="pub" aria-selected="false">Publicación<small>Periódico</small></button>
@@ -411,6 +414,9 @@ var CORE = (function(){
     var tipoEN=d.tipo?(d.tipo==='extraordinaria'?'Extraordinary':'Ordinary'):null;
     var Y=d.anioP? String(d.anioP):'';
     var virtual=d.mod==='virtual', otro=d.mod==='presencial'&&d.lugarSel==='otro';
+    var enCondo=d.mod==='presencial'&&d.lugarSel==='condominio';   /* asamblea en las instalaciones del propio condominio */
+    var CONDO_ES='en las instalaciones del Condominio, ubicadas en el Distrito de Tamarindo, Cantón Santa Cruz, Provincia Guanacaste, Costa Rica';
+    var CONDO_EN='at the Condominium facilities, located in the District of Tamarindo, Canton of Santa Cruz, Province of Guanacaste, Costa Rica';
 
     var nombre=c?c.nombre:null, legal=c?(c.legal||null):null, ced=c?(c.cedula||null):null;
     var TRADUCIR_LEGAL=true; /* decisión de jefatura: nombre legal traducido en inglés */
@@ -433,10 +439,10 @@ var CORE = (function(){
 
     // Lugar en cada documento
     var lug={
-      convES: !d.mod?V(null,'modalidad'): virtual?{t:'de forma virtual',v:1}: otro?V(oES&&('en '+oES),'lugar en español'):{t:'en las Oficinas Administrativas de Hacienda Pinilla, ubicadas en el Distrito de Tamarindo, Cantón Santa Cruz, Provincia Guanacaste, Costa Rica',v:1},
-      convEN: !d.mod?V(null,'modalidad'): virtual?{t:'virtually',v:1}: otro?V(oEN&&('at '+oEN),'lugar en inglés'):{t:'at the Administrative Offices of Hacienda Pinilla, located in the District of Tamarindo, Canton of Santa Cruz, Province of Guanacaste, Costa Rica',v:1},
-      podES: !d.mod?[V(null,'modalidad')]: virtual?[{t:'de forma virtual',v:1}]: otro?['en Guanacaste, Costa Rica en ',V(oES,'lugar en español')]:['en Guanacaste, Costa Rica en las ',{t:'Oficinas Administrativas de Hacienda Pinilla',b:1}],
-      podEN: !d.mod?[V(null,'modalidad')]: virtual?[{t:'virtually',v:1}]: otro?['in Guanacaste, Costa Rica at ',V(oEN,'lugar en inglés')]:['in Guanacaste, Costa Rica at the Administrative Offices of Hacienda Pinilla']
+      convES: !d.mod?V(null,'modalidad'): virtual?{t:'de forma virtual',v:1}: enCondo?{t:CONDO_ES,v:1}: otro?V(oES&&('en '+oES),'lugar en español'):{t:'en las Oficinas Administrativas de Hacienda Pinilla, ubicadas en el Distrito de Tamarindo, Cantón Santa Cruz, Provincia Guanacaste, Costa Rica',v:1},
+      convEN: !d.mod?V(null,'modalidad'): virtual?{t:'virtually',v:1}: enCondo?{t:CONDO_EN,v:1}: otro?V(oEN&&('at '+oEN),'lugar en inglés'):{t:'at the Administrative Offices of Hacienda Pinilla, located in the District of Tamarindo, Canton of Santa Cruz, Province of Guanacaste, Costa Rica',v:1},
+      podES: !d.mod?[V(null,'modalidad')]: virtual?[{t:'de forma virtual',v:1}]: enCondo?['en Guanacaste, Costa Rica en las ',{t:'instalaciones del Condominio',b:1}]: otro?['en Guanacaste, Costa Rica en ',V(oES,'lugar en español')]:['en Guanacaste, Costa Rica en las ',{t:'Oficinas Administrativas de Hacienda Pinilla',b:1}],
+      podEN: !d.mod?[V(null,'modalidad')]: virtual?[{t:'virtually',v:1}]: enCondo?['in Guanacaste, Costa Rica at the Condominium facilities']: otro?['in Guanacaste, Costa Rica at ',V(oEN,'lugar en inglés')]:['in Guanacaste, Costa Rica at the Administrative Offices of Hacienda Pinilla']
     };
 
     // Agenda
@@ -494,7 +500,7 @@ var CORE = (function(){
       return items;
     }
 
-    var firma={k:'sign',lines:[ACPI_NOMBRE,ACPI_CED]};
+    var firma={k:'sign',lines:(d.condo&&d.condo.firma)?d.condo.firma.slice():[ACPI_NOMBRE,ACPI_CED]};
     var mail={t:CORREO,u:1};
     var presencial=d.mod==='presencial';
 
@@ -571,28 +577,41 @@ var CORE = (function(){
       ];
     }
     var agES=agenda('es',false), agEN=agenda('en',false), agPUB=agenda('es',false), agPX=agenda('en','proxy');
-    var fhES=function(){ return [Object.assign({},r.fES,{b:1}),{t:', ',b:1},Object.assign({},r.hES,{b:1})]; };
-    var fhEN=function(){ return [Object.assign({},r.fEN,{b:1}),{t:', ',b:1},Object.assign({},r.hEN,{b:1})]; };
+    var dosConv=!!(d.condo&&d.condo.dosConvocatorias);
+    var fhES=function(){ return [Object.assign({},r.fES,{b:1}),{t:', ',b:1},Object.assign({},r.hES,{b:1})].concat(dosConv?[{t:' en primera convocatoria y media hora después en segunda convocatoria.',b:1}]:[]); };
+    var fhEN=function(){ return [Object.assign({},r.fEN,{b:1}),{t:', ',b:1},Object.assign({},r.hEN,{b:1})].concat(dosConv?[{t:' on first call and half an hour later on second call.',b:1}]:[]); };
+    /* No se ofrece participación virtual: cuando la asamblea es presencial se quitan las consideraciones adicionales */
+    if(!virtual){ considES=considES.slice(0,-2); considEN=considEN.slice(0,-2); }
+
     var nomC=r.nombre.m?r.nombre:{t:'Condominio '+nombre,v:1};
     var nomCEN=r.nombre.m?r.nombre:{t:nombre+' Condominium',v:1};
     var fileBase=(nombre||'Condominio')+' '+(fecha?fecha.getFullYear():'');
 
     var docs={
-      conv:{name:'Convocatoria', file:'Convocatoria '+fileBase, footer:'bird', porSeccion:true, blocks:[
+      /* La convocatoria puede salir en un solo PDF bilingüe o en dos: español e inglés por separado */
+      conv:{name:d.separado?'Convocatoria (español)':'Convocatoria', file:'Convocatoria '+fileBase, footer:'bird', porSeccion:true, blocks:[
         {k:'title',t:'AVISO DE CONVOCATORIA'},
         {k:'p',runs:[r.emES],left:1},
         {k:'p',runs:['Para: Propietarios del ',nomC],left:1},
         {k:'p',runs:['Por este medio y de conformidad con el artículo 25 de la Ley Reguladora de Propiedad en Condominio se convoca a la Asamblea ',r.tES,' de Condóminos de ',r.legal,', con cédula de persona jurídica número ',r.ced,'. Esta se celebrará, en idioma español, ',lug.convES,', el '].concat(fhES())},
         {k:'p',runs:['Los temas por tratar serán los siguientes:'],left:1},
         {k:'h',t:'AGENDA'},{k:'agenda',items:agES},firma,{k:'break'},
-        {k:'title',t:'CONSIDERACIONES'}].concat(considES,[{k:'break'},
+        {k:'title',t:'CONSIDERACIONES'}].concat(considES, d.separado?[]:[{k:'break'},
         {k:'title',t:'NOTICE OF MEETING'},
         {k:'p',runs:[r.emEN],left:1},
         {k:'p',runs:['To: Property Owners in ',nomCEN],left:1},
         {k:'p',runs:['In accordance with Article 25 of the Condominium Property Law, we hereby call the ',r.tEN,' Assembly of Owners in ',r.legalEN,', legal entity number ',r.ced,', to be held in Spanish ',lug.convEN,', on '].concat(fhEN())},
         {k:'p',runs:['The topics to be discussed are as follows:'],left:1},
         {k:'h',t:'AGENDA'},{k:'agenda',items:agEN},firma,{k:'break'},
-        {k:'title',t:'CONSIDERATIONS'}],considEN)},
+        {k:'title',t:'CONSIDERATIONS'}],  d.separado?[]:considEN)},
+      convEN:!d.separado?null:{name:'Notice of Meeting', file:'Notice of Meeting '+fileBase, footer:'bird', porSeccion:true, blocks:[
+        {k:'title',t:'NOTICE OF MEETING'},
+        {k:'p',runs:[r.emEN],left:1},
+        {k:'p',runs:['To: Property Owners in ',nomCEN],left:1},
+        {k:'p',runs:['In accordance with Article 25 of the Condominium Property Law, we hereby call the ',r.tEN,' Assembly of Owners in ',r.legalEN,', legal entity number ',r.ced,', to be held in Spanish ',lug.convEN,', on '].concat(fhEN())},
+        {k:'p',runs:['The topics to be discussed are as follows:'],left:1},
+        {k:'h',t:'AGENDA'},{k:'agenda',items:agEN},firma,{k:'break'},
+        {k:'title',t:'CONSIDERATIONS'}].concat(considEN)},
       poder:{name:'Formulario de poder', file:'Formulario de poder '+fileBase, footer:'poder', unaHoja:true, blocks:[
         {k:'title',t:'PODER ESPECIAL'},
         {k:'p',runs:['Yo, ',{t:'',line:1}],left:1},
@@ -623,7 +642,7 @@ var CORE = (function(){
     };
 
     if(d.rg){
-      var lugRG = !d.mod?[V(null,'modalidad')]: virtual?[{t:'de forma virtual',v:1}]: otro?['en Guanacaste, Costa Rica, en ',V(oES,'lugar en español')]:['en Guanacaste, Costa Rica, en las ',{t:'Oficinas Administrativas de Hacienda Pinilla',b:1}];
+      var lugRG = !d.mod?[V(null,'modalidad')]: virtual?[{t:'de forma virtual',v:1}]: enCondo?['en Guanacaste, Costa Rica, en las ',{t:'instalaciones del Condominio',b:1}]: otro?['en Guanacaste, Costa Rica, en ',V(oES,'lugar en español')]:['en Guanacaste, Costa Rica, en las ',{t:'Oficinas Administrativas de Hacienda Pinilla',b:1}];
       docs.poder.unaHoja=false; docs.proxy.unaHoja=false;
       /* Reserva de Golf: punto C y título de proyectos según la versión de Erika (poder, notice y proxy) */
       var agPOD=agenda('es',false);
@@ -646,6 +665,7 @@ var CORE = (function(){
     }
 
     var dias = (fecha&&emi)? Math.round((fecha-emi)/86400000) : null;
+    if(!d.separado) delete docs.convEN;
     return {docs:docs, miss:miss, r:r, dias:dias, fecha:fecha, emi:emi, Y:Y, ACPI:[ACPI_NOMBRE,ACPI_CED]};
   }
 
@@ -772,7 +792,7 @@ const CONDOS = [
   {id:'brisas', nombre:'Las Brisas', legal:'CONDOMINIO HORIZONTAL RESIDENCIAL MALINCHES DEL MAR', cedula:'3-109-504918', legalEN:'HORIZONTAL RESIDENTIAL MALINCHES DEL MAR CONDOMINIUM'},
   {id:'golondrinas', nombre:'Las Golondrinas', legal:'CONDOMINIO LAS GOLONDRINAS', cedula:'3-109-313337', legalEN:'LAS GOLONDRINAS CONDOMINIUM'},
   {id:'azur', consid:'rg', nombre:'Azur', legal:'CONDOMINIO HORIZONTAL RESIDENCIAL AZUR DE FINCAS FILIALES PRIMARIAS INDIVIDUALIZADAS', cedula:'3-109-565786', legalEN:'HORIZONTAL RESIDENTIAL AZUR CONDOMINIUM WITH INDIVIDUALIZED PRIMARY SUBSIDIARY ESTATES'},
-  {id:'one', nombre:'One', legal:'CONDOMINIO ONE HACIENDA PINILLA HORIZONTAL RESIDENCIAL DE FINCAS FILIALES PRIMARIAS INDIVIDUALIZADAS', cedula:'3-109-938510', legalEN:'ONE HACIENDA PINILLA HORIZONTAL RESIDENTIAL CONDOMINIUM WITH INDIVIDUALIZED PRIMARY SUBSIDIARY ESTATES'},
+  {id:'one', nombre:'One Hacienda Pinilla', firma:['Oscar Alvarado','Desarrollos Los Maderos del Mar, S.A.','3-102-86361'], separado:true, dosConvocatorias:true, legal:'CONDOMINIO ONE HACIENDA PINILLA HORIZONTAL RESIDENCIAL DE FINCAS FILIALES PRIMARIAS INDIVIDUALIZADAS', cedula:'3-109-938510', legalEN:'ONE HACIENDA PINILLA HORIZONTAL RESIDENTIAL CONDOMINIUM WITH INDIVIDUALIZED PRIMARY SUBSIDIARY ESTATES'},
 ];
 /* Puntos sugeridos (se insertan con un toque; el administrador los puede editar) */
 const SUG_BUDGET = [
@@ -824,14 +844,14 @@ const DRAFT='convocatorias-borrador-v1';
 
 let S = fresh();
 function fresh(){ return {condo:null,tipo:null,mod:null,tab:'conv',msgMode:'mail',anioTocado:false,
-  budgetExtra:[{fijo:'b1'},{fijo:'b2'}], blocks:BASE_BLOCKS(), projects:[blank()], sinProy:false, rgBlocks:BASE_RG(), edits:{}, docsExtra:[], fijosV:1}; }
+  budgetExtra:[{fijo:'b1'},{fijo:'b2'}], blocks:BASE_BLOCKS(), projects:[blank()], sinProy:false, rgBlocks:BASE_RG(), edits:{}, docsExtra:[], fijosV:1, separado:false}; }
 
 /* ---------- tarjetas de condominio ---------- */
 CONDOS.forEach(c=>{
   const b=document.createElement('button');
   b.type='button'; b.className='condo'+(c.legal&&c.cedula?'':' nodata'); b.dataset.id=c.id; b.setAttribute('aria-pressed','false');
   b.innerHTML=`<img src="${ASSETS[c.id]}" alt=""><span>${esc(c.nombre)}</span>`;
-  b.onclick=()=>{ S.condo=c.id; syncPressed(); renderAgenda(); changed(); };
+  b.onclick=()=>{ S.condo=c.id; S.separado=!!c.separado; $('#separado').checked=S.separado; syncPressed(); renderAgenda(); changed(); };
   $('#condos').appendChild(b);
 });
 function seg(id,key){ $$(`#${id} button`).forEach(b=>b.onclick=()=>{ S[key]=b.dataset.v; syncPressed(); changed(); }); }
@@ -985,6 +1005,7 @@ function focusLast(k){ if(k==='blocks'||k==='rgBlocks'){ const L=k==='blocks'?S.
 function renderDocs(){
   $('#docsExtra').innerHTML=S.docsExtra.map((x,i)=>`<div class="docx"><label class="f">Nombre en español<input type="text" data-dx="${i}.es" value="${esc(x.es||'')}" placeholder="Ej.: Estados financieros"></label><label class="f">Nombre en inglés<input type="text" data-dx="${i}.en" value="${esc(x.en||'')}" placeholder="E.g.: Financial statements"></label><button class="ib" type="button" data-dxdel="${i}" aria-label="Quitar documento" title="Quitar">✕</button></div>`).join('');
 }
+$('#separado').addEventListener('change',()=>{ S.separado=$('#separado').checked; update(); save(); });
 $('#addDoc').onclick=()=>{ S.docsExtra.push({es:'',en:''}); renderDocs(); changed(); const els=$$('#docsExtra [data-dx$=".es"]'); els[els.length-1].focus(); };
 $('#docsExtra').addEventListener('input',e=>{ const t=e.target; if(!t.dataset.dx) return; const [i,k]=t.dataset.dx.split('.'); S.docsExtra[+i][k]=t.value; changed(); });
 $('#docsExtra').addEventListener('click',e=>{ const b=e.target.closest('[data-dxdel]'); if(!b) return; S.docsExtra.splice(+b.dataset.dxdel,1); renderDocs(); changed(); });
@@ -993,7 +1014,7 @@ $('#docsExtra').addEventListener('click',e=>{ const b=e.target.closest('[data-dx
 function horaVal(){ let h=+$('#hH').value%12; if($('#hAP').value==='PM') h+=12; return String(h).padStart(2,'0')+':'+$('#hM').value; }
 function data(){
   const c=CONDOS.find(x=>x.id===S.condo);
-  return {condo:c||null, tipo:S.tipo, mod:S.mod, lugarSel:$('#lugar').value, otroEs:$('#otroEs').value, otroEn:$('#otroEn').value,
+  return {condo:c||null, tipo:S.tipo, mod:S.mod, separado:!!S.separado, lugarSel:$('#lugar').value, otroEs:$('#otroEs').value, otroEn:$('#otroEn').value,
     enlace:$('#enlace').value, enlaceLuego:$('#enlaceLuego').checked, fecha:$('#fecha').value, hora:horaVal(), emision:$('#emision').value,
     anioP:anioP(), budgetExtra:S.budgetExtra, blocks:S.blocks, projects:S.projects, sinProy:S.sinProy, rg:esRG(), considRG:esConsidRG(), rgBlocks:S.rgBlocks.map(b=>b.type==='fijo'&&RG_FIJO_MAP[b.id]?RG_FIJO_MAP[b.id]:b), docsExtra:S.docsExtra, fijosEnLista:true};
 }
@@ -1150,8 +1171,9 @@ function buildMsg(d,o){
   const legal=Object.assign({},r.legal,{b:0}), legalEN=Object.assign({},r.legalEN,{b:0});
   const nomES = c?{t:'Condominio '+c.nombre,v:1}:r.nombre, nomEN=c?{t:c.nombre+' Condominium',v:1}:r.nombre;
   const virtual=d.mod==='virtual', otro=d.mod==='presencial'&&d.lugarSel==='otro';
-  const lES = !d.mod?{t:'[modalidad]',m:1,v:1}: virtual?{t:'de forma virtual',v:1}: {t:(otro?('en '+(d.otroEs.trim()||'[lugar]')):'en las Oficinas Administrativas de Hacienda Pinilla, ubicadas en el Distrito de Tamarindo, Cantón Santa Cruz, Provincia Guanacaste, Costa Rica')+', con opción de participación virtual',v:1};
-  const lEN = !d.mod?{t:'[modality]',m:1,v:1}: virtual?{t:'virtually',v:1}: {t:(otro?('at '+(d.otroEn.trim()||'[place]')):'at the Administrative Offices of Hacienda Pinilla, located in the District of Tamarindo, Canton of Santa Cruz, Province of Guanacaste, Costa Rica')+', with virtual participation also available',v:1};
+  const enCondo=d.mod==='presencial'&&d.lugarSel==='condominio';
+  const lES = !d.mod?{t:'[modalidad]',m:1,v:1}: virtual?{t:'de forma virtual',v:1}: enCondo?{t:'en las instalaciones del Condominio, ubicadas en el Distrito de Tamarindo, Cantón Santa Cruz, Provincia Guanacaste, Costa Rica',v:1}: {t:(otro?('en '+(d.otroEs.trim()||'[lugar]')):'en las Oficinas Administrativas de Hacienda Pinilla, ubicadas en el Distrito de Tamarindo, Cantón Santa Cruz, Provincia Guanacaste, Costa Rica')+', con opción de participación virtual',v:1};
+  const lEN = !d.mod?{t:'[modality]',m:1,v:1}: virtual?{t:'virtually',v:1}: enCondo?{t:'at the Condominium facilities, located in the District of Tamarindo, Canton of Santa Cruz, Province of Guanacaste, Costa Rica',v:1}: {t:(otro?('at '+(d.otroEn.trim()||'[place]')):'at the Administrative Offices of Hacienda Pinilla, located in the District of Tamarindo, Canton of Santa Cruz, Province of Guanacaste, Costa Rica')+', with virtual participation also available',v:1};
   const link = virtual ? (d.enlaceLuego?[{t:'El enlace de acceso será enviado previo a la asamblea.'}]:[{t:'Enlace de acceso: '},{t:d.enlace.trim()||'[enlace]',v:1,m:!d.enlace.trim()}]) : null;
   const linkEN = virtual ? (d.enlaceLuego?[{t:'The access link will be sent prior to the Assembly.'}]:[{t:'Access link: '},{t:d.enlace.trim()||'[link]',v:1,m:!d.enlace.trim()}]) : null;
   const docs=[]; const Y=d.anioP||'[año]';
@@ -1234,7 +1256,10 @@ function update(){
   const conPub = CON_PUBLICACION.includes(S.condo);
   $('#tabs [data-t="pub"]').hidden = !conPub;
   if(S.tab==='pub' && !conPub){ S.tab='conv'; syncPressed(); }
-  const nDocs = conPub?4:3;
+  $('#tabs [data-t="convEN"]').hidden = !S.separado;
+  $('#tabs [data-t="conv"] small').textContent = S.separado?'ES':'ES + EN';
+  if(S.tab==='convEN' && !S.separado){ S.tab='conv'; syncPressed(); }
+  const nDocs = (conPub?4:3)+(S.separado?1:0);
   $('#dlAll').textContent = `Descargar los ${nDocs} documentos`;
   const isMsg=S.tab==='msg';
   $('#msgMode').hidden=!isMsg; $('#asuntoRow').hidden=!(isMsg&&S.msgMode==='mail');
@@ -1289,7 +1314,7 @@ function download(key){
   catch(e){ toast('No se pudo generar el PDF.'); return false; }
 }
 $('#dlOne').onclick=()=>{ if(download(S.tab)) toast('Descargando '+last.o.docs[S.tab].file+'.pdf'); };
-$('#dlAll').onclick=()=>{ const ks=['conv','poder','proxy'].concat(CON_PUBLICACION.includes(S.condo)?['pub']:[]); ks.forEach((k,i)=>setTimeout(()=>download(k),i*700)); toast(`Descargando los ${ks.length} documentos`); };
+$('#dlAll').onclick=()=>{ const ks=['conv'].concat(S.separado?['convEN']:[],['poder','proxy'],CON_PUBLICACION.includes(S.condo)?['pub']:[]); ks.forEach((k,i)=>setTimeout(()=>download(k),i*700)); toast(`Descargando los ${ks.length} documentos`); };
 
 /* ---------- copiar ---------- */
 function fallbackCopy(text){ const t=document.createElement('textarea'); t.className='fallback'; t.value=text; document.body.appendChild(t); t.select(); let ok=false; try{ok=document.execCommand('copy');}catch(e){} t.remove(); return ok; }
@@ -1312,11 +1337,12 @@ function load(){ try{ const raw=localStorage.getItem(DRAFT); if(!raw) return fal
   if(!S.rgBlocks.some(b=>b.type==='fijo')) S.rgBlocks=[F_('A'),F_('B'),F_('C'),F_('rgD'),F_('rgE')].concat(S.rgBlocks,[F_('rgI'),F_('Z')]);
   if(!S.budgetExtra.some(x=>x.fijo)) S.budgetExtra=[{fijo:'b1'},{fijo:'b2'}].concat(S.budgetExtra);
   S.fijosV=1; }
+  $('#separado').checked=!!S.separado;
   (f.docs||[]).forEach((v,i)=>{ const el=$$('.doc')[i]; if(el) el.checked=v; }); return true; }catch(e){ return false; } }
 function todayISO(){ const t=new Date(); return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0'); }
 function defaults(){ FIELDS.forEach(k=>{ const el=$('#'+k); if(el.tagName!=='SELECT') el.value=''; });
   $('#lugar').value='oficinas'; $('#hH').value='8'; $('#hM').value='30'; $('#hAP').value='AM'; $('#emision').value=todayISO();
-  $('#enlaceLuego').checked=false; $$('.doc').forEach(x=>x.checked=true); }
+  $('#enlaceLuego').checked=false; $('#separado').checked=false; $$('.doc').forEach(x=>x.checked=true); }
 $('#reset').onclick=()=>{ if(editando) terminarEdicion(); S=fresh(); defaults(); try{localStorage.removeItem(DRAFT);}catch(e){} syncPressed(); renderAgenda(); renderDocs(); changed(); window.scrollTo({top:0}); toast('Convocatoria nueva'); };
 
 defaults(); load(); syncPressed(); renderAgenda(); renderDocs(); update();
